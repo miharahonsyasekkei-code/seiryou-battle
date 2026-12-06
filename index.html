@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>声量バトル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 体育館で盛り上がる、うるさくて陽気なゲーム
+   IDEA: ボクシングのリングサイド電光掲示板
+   PICTURE: 巨大なdB数字と縦に伸びるレベルメーター
+   COLOUR/TYPE: 夜の黒 #15110e、灼熱オレンジ #ff5a1f、黄 #ffd23f / Dela Gothic One + M PLUS 1p
+   LAYOUT: スマホ1カラム、画面ごとに切替 */
+:root{--bg:#15110e;--panel:#221b16;--line:#3a2e25;--ink:#fff4e8;--mute:#bba896;--hot:#ff5a1f;--yel:#ffd23f;--ok:#4fd1a5;--ng:#ff4d6d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS 1p",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:560px;margin:0 auto}
+h1,h2,.big{font-family:"Dela Gothic One",sans-serif;font-weight:400;line-height:1.05;margin:0}
+.scr{display:none}.scr.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0f0c0a;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button{font:inherit;font-weight:800;min-height:48px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;color:#1a0d05;background:var(--yel);width:100%}
+button.hot{background:var(--hot);color:#fff}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.4}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--ng);font-weight:700;min-height:1.5em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 0 6px}
+header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weight:400}
+#mini{font-family:"Dela Gothic One";color:var(--mute);font-size:14px;white-space:nowrap}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode{background:#0f0c0a;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:left;color:var(--ink);min-height:96px;display:block}
+.mode b{display:block;font-family:"Dela Gothic One";font-weight:400;font-size:19px;margin-bottom:4px}
+.mode span{font-size:13px;color:var(--mute);font-weight:400}
+.mode.sel{border-color:var(--hot);background:#2b160b}
+#m2opts{display:none}#m2opts.on{display:block}
+</style>
+<header><h1>声量<b>バトル</b></h1><div id="mini">-- dB</div></header>
+
+<!-- ホーム -->
+<section class="scr on" id="s-home">
+  <div class="card">
+    <label for="myname">あなたの名前</label>
+    <input id="myname" maxlength="12" placeholder="例：こういち" autocomplete="nickname">
+    <label>ゲームのモード</label>
+    <div class="modes">
+      <button class="mode sel" data-mode="battle"><b>対決</b><span>いちばん大きい声を出した人が勝ち</span></button>
+      <button class="mode" data-mode="target"><b>ぴったり合計</b><span>全員の合計を目標〜目標+10dBに収める</span></button>
+    </div>
+    <div id="m2opts">
+      <div class="row">
+        <div><label for="target">目標の合計(dB)</label><input id="target" type="number" inputmode="numeric" value="300"></div>
+        <div><label for="tol">上振れの許容(dB)</label><input id="tol" type="number" inputmode="numeric" value="10"></div>
+      </div>
+      <p class="note">目安：人数 × 70dB くらい。合計が「目標」〜「目標＋許容」に入ればクリア。超えたらドボン。</p>
+    </div>
+    <label for="secs">1回の計測時間</label>
+    <select id="secs"><option value="2">2秒</option><option value="3" selected>3秒</option><option value="5">5秒</option></select>
+  </div>
+
+  <div class="card" id="online">
+    <h2 style="font-size:20px">みんなのスマホで</h2>
+    <p class="note">ホストが部屋を作り、他の人は部屋番号で参加します。</p>
+    <button class="hot" id="b-create">部屋をつくる（ホスト）</button>
+    <div class="row" style="margin-top:10px">
+      <input id="code" inputmode="numeric" maxlength="4" placeholder="部屋番号4桁">
+      <button id="b-join">参加する</button>
+    </div>
+  </div>
+  <p class="card note" id="offline-note" style="display:none">みんなのスマホで遊ぶには、index.html の <b>GAS_URL</b> にApps ScriptのURLを入れてください。いまは下の「1台で回す」が使えます。</p>
+
+  <div class="card">
+    <h2 style="font-size:20px">1台で回す</h2>
+    <p class="note">1台のスマホを順番に回して計測。同じマイクなので一番公平です。</p>
+    <label for="names">参加者（改行区切り）</label>
+    <textarea id="names" rows="4" placeholder="こういち&#10;たろう&#10;はなこ"></textarea>
+    <button id="b-local" style="margin-top:10px">この端末で始める</button>
+  </div>
+
+  <details class="card">
+    <summary style="font-weight:800;cursor:pointer">マイクの補正（端末ごと）</summary>
+    <p class="note">スマホによってマイクの感度が違います。静かな部屋で約35〜40dB、ふつうの会話で約60dBになるように調整すると、機種の差が小さくなります。</p>
+    <label for="cal">補正値：<span id="calv">0</span> dB</label>
+    <input id="cal" type="range" min="-30" max="30" step="1" value="0" style="padding:0">
+    <button class="ghost" id="b-test" style="margin-top:10px">マイクをテスト</button>
+  </div>
+  <p class="err" id="err"></p>
+</section>
+
+<style>
+#rcode{font-size:64px;color:var(--yel);letter-spacing:.08em}
+.plist{list-style:none;padding:0;margin:8px 0 0}
+.plist li{display:flex;justify-content:space-between;gap:8px;padding:10px 2px;border-top:1px solid var(--line)}
+.plist li:first-child{border-top:0}
+.tag{font-size:12px;color:var(--bg);background:var(--yel);border-radius:6px;padding:1px 6px;font-weight:800}
+</style>
+<!-- ロビー -->
+<section class="scr" id="s-lobby">
+  <div class="card" style="text-align:center">
+    <div class="note">部屋番号</div>
+    <div class="big" id="rcode">----</div>
+    <div class="note" id="rmode"></div>
+  </div>
+  <div class="card"><b>参加者</b><ul class="plist" id="plist"></ul></div>
+  <div id="hostctl"><button class="hot" id="b-start">全員で計測スタート</button></div>
+  <p class="card note" id="guestwait" style="text-align:center">ホストのスタートを待っています…</p>
+  <button class="ghost" id="b-leave" style="margin-top:10px">退出する</button>
+  <p class="err" id="err2"></p>
+</section>
+
+<style>
+#s-measure{text-align:center}
+#who{font-size:22px;margin-top:10px}
+#cd{font-size:30px;color:var(--hot);min-height:1.3em;margin-top:6px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:16px;align-items:end;margin:14px 0}
+#live{font-size:clamp(84px,30vw,150px);color:var(--ink);font-variant-numeric:tabular-nums}
+#live small{font-size:.28em;color:var(--mute)}
+.meter{position:relative;height:min(52vh,380px);border-radius:14px;background:#0f0c0a;border:1px solid var(--line);overflow:hidden}
+#bar{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,var(--ok),var(--yel) 60%,var(--hot) 85%,var(--ng))}
+#pk{position:absolute;left:0;right:0;height:3px;background:#fff;bottom:0}
+#peak{font-size:20px;color:var(--yel)}
+</style>
+<!-- 計測 -->
+<section class="scr" id="s-measure">
+  <div class="big" id="who"></div>
+  <div class="big" id="cd"></div>
+  <div class="stage">
+    <div><div class="big" id="live">0<small>dB</small></div><div class="big" id="peak">最大 --</div></div>
+    <div class="meter"><div id="bar"></div><div id="pk"></div></div>
+  </div>
+  <button class="hot" id="b-go" style="display:none">スタート</button>
+  <p class="note" id="mnote"></p>
+</section>
+
+<style>
+#verdict{font-size:clamp(36px,11vw,56px);text-align:center;margin:12px 0 4px}
+.rk{list-style:none;padding:0;margin:0}
+.rk li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.rk li:first-child{border-top:0}
+.rk .n{font-family:"Dela Gothic One";font-size:22px;color:var(--mute)}
+.rk li:first-child .n{color:var(--yel)}
+.rk .v{font-family:"Dela Gothic One";font-size:22px;white-space:nowrap}
+.rk .b{grid-column:2/4;height:10px;border-radius:5px;background:#0f0c0a;overflow:hidden}
+.rk .b i{display:block;height:100%;background:var(--hot)}
+.gauge{position:relative;height:44px;border-radius:10px;background:#0f0c0a;border:1px solid var(--line);overflow:hidden;margin:16px 0 26px}
+.gauge .zone{position:absolute;top:0;bottom:0;background:rgba(79,209,165,.3);border-inline:2px solid var(--ok)}
+.gauge .fill{position:absolute;left:0;top:0;bottom:0;background:var(--yel);opacity:.85}
+.gauge .lab{position:absolute;top:46px;font-size:12px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+#sumline{text-align:center;font-family:"Dela Gothic One";font-size:22px}
+</style>
+<!-- 結果 -->
+<section class="scr" id="s-result">
+  <div class="big" id="verdict"></div>
+  <div id="sumbox" style="display:none">
+    <div id="sumline"></div>
+    <div class="gauge" id="gauge"></div>
+  </div>
+  <div class="card"><ul class="rk" id="rank"></ul></div>
+  <div class="row">
+    <button class="hot" id="b-again">もう一回</button>
+    <button class="ghost" id="b-home">ホームへ</button>
+  </div>
+  <p class="note" id="rnote" style="text-align:center"></p>
+</section>
+
+<script>
+{
+// ▼ Apps Script を「ウェブアプリ」としてデプロイしたURLをここに貼る（空なら1台モードのみ）
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxH2Pa3yDxqECrx48UTzXCyQx2tOxejrXR7Ly6_6JrzfU7GzUTuTYq7iJ0nSyX_DJogvw/exec';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0,0); };
+const err = (m, el='#err') => { $(el).textContent = m || ''; };
+const MODE_NAME = {battle:'対決モード', target:'ぴったり合計モード'};
+
+// ---------- 設定 ----------
+let mode = 'battle';
+const pid = ls.get('vb_pid', '') || (()=>{const v=Math.random().toString(36).slice(2,10); ls.set('vb_pid',v); return v})();
+$('#myname').value = ls.get('vb_name','');
+$('#cal').value = ls.get('vb_cal','0'); $('#calv').textContent = $('#cal').value;
+$('#cal').oninput = () => { $('#calv').textContent = $('#cal').value; ls.set('vb_cal', $('#cal').value); };
+document.querySelectorAll('.mode').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('.mode').forEach(x => x.classList.toggle('sel', x === b));
+  $('#m2opts').classList.toggle('on', mode === 'target');
+});
+if (!GAS_URL) { $('#online').style.display = 'none'; $('#offline-note').style.display = 'block'; }
+const settings = () => ({ mode, target: +$('#target').value || 300, tol: Math.max(0, +$('#tol').value || 0), secs: +$('#secs').value || 3 });
+
+// ---------- マイク ----------
+const A = { ctx:null, an:null, buf:null, sm:0 };
+async function initMic(){
+  if (A.an) { if (A.ctx.state !== 'running') await A.ctx.resume(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('このブラウザではマイクが使えません（https で開いてください）');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = A.ctx.createMediaStreamSource(stream);
+  A.an = A.ctx.createAnalyser(); A.an.fftSize = 2048;
+  A.buf = new Float32Array(A.an.fftSize);
+  src.connect(A.an);
+  await A.ctx.resume();
+  requestAnimationFrame(loop);
+}
+// dBFS → 目安のdB（+100 の換算 + 端末補正）
+function readDb(){
+  A.an.getFloatTimeDomainData(A.buf);
+  let s = 0; for (let i = 0; i < A.buf.length; i++) s += A.buf[i] * A.buf[i];
+  const db = 20 * Math.log10(Math.sqrt(s / A.buf.length) + 1e-10) + 100 + (+$('#cal').value || 0);
+  return Math.max(0, Math.min(130, db));
+}
+let meas = null; // {end, peak, resolve}
+function loop(){
+  const d = readDb();
+  A.sm = A.sm * 0.6 + d * 0.4;
+  $('#mini').textContent = Math.round(A.sm) + ' dB';
+  $('#live').firstChild.nodeValue = Math.round(A.sm);
+  $('#bar').style.height = Math.min(100, A.sm / 120 * 100) + '%';
+  if (meas) {
+    if (A.sm > meas.peak) meas.peak = A.sm;
+    $('#pk').style.bottom = Math.min(100, meas.peak / 120 * 100) + '%';
+    $('#peak').textContent = '最大 ' + meas.peak.toFixed(1);
+    if (performance.now() >= meas.end) { const m = meas; meas = null; m.resolve(Math.round(m.peak * 10) / 10); }
+  }
+  requestAnimationFrame(loop);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// startAtLocal までカウントダウン → secs 秒計測 → 最大値を返す
+async function runMeasure(name, secs, startAtLocal){
+  show('s-measure'); $('#b-go').style.display = 'none';
+  $('#who').textContent = name; $('#peak').textContent = '最大 --'; $('#pk').style.bottom = '0';
+  $('#mnote').textContent = 'スマホのマイク（下側）を口に向け、距離は同じくらいに。';
+  while (Date.now() < startAtLocal) { $('#cd').textContent = Math.ceil((startAtLocal - Date.now()) / 1000) + ''; await sleep(100); }
+  $('#cd').textContent = 'さけべ！';
+  const v = await new Promise(res => { meas = { end: performance.now() + secs * 1000, peak: 0, resolve: res }; });
+  $('#cd').textContent = v.toFixed(1) + ' dB'; $('#mnote').textContent = '';
+  if (navigator.vibrate) navigator.vibrate(120);
+  return v;
+}
+
+$('#b-test').onclick = async () => {
+  try { await initMic(); err(''); show('s-measure'); $('#who').textContent = 'マイクテスト'; $('#cd').textContent = '';
+    $('#b-go').style.display = 'block'; $('#b-go').textContent = 'もどる'; $('#b-go').onclick = () => show('s-home');
+  } catch(e) { err('マイクを使えません：' + e.message); }
+};
+
+// ---------- 結果表示 ----------
+function renderResult(st, list, isHost){
+  show('s-result');
+  const sorted = [...list].sort((a,b) => (b.val ?? -1) - (a.val ?? -1));
+  const max = Math.max(1, ...sorted.map(p => p.val || 0));
+  $('#rank').innerHTML = sorted.map((p,i) => `<li><span class="n">${i+1}</span><span>${esc(p.name)}</span><span class="v">${p.val == null ? '未計測' : p.val.toFixed(1) + ' dB'}</span><span class="b"><i style="width:${(p.val||0)/max*100}%"></i></span></li>`).join('');
+  const done = list.filter(p => p.val != null);
+  if (st.mode === 'battle') {
+    $('#sumbox').style.display = 'none';
+    const top = sorted[0];
+    const tie = sorted[1] && sorted[1].val === top.val;
+    $('#verdict').textContent = tie ? '引き分け！' : top.name + ' の勝ち！';
+    $('#verdict').style.color = 'var(--yel)';
+  } else {
+    const sum = Math.round(done.reduce((a,p) => a + p.val, 0) * 10) / 10;
+    const lo = st.target, hi = st.target + st.tol;
+    const ok = sum >= lo && sum <= hi;
+    $('#verdict').textContent = ok ? 'クリア！' : sum < lo ? 'あと ' + (lo - sum).toFixed(1) + ' dB 不足' : 'ドボン！ +' + (sum - hi).toFixed(1) + ' dB';
+    $('#verdict').style.color = ok ? 'var(--ok)' : 'var(--ng)';
+    $('#sumbox').style.display = 'block';
+    $('#sumline').textContent = `合計 ${sum.toFixed(1)} dB ／ 目標 ${lo}〜${hi} dB`;
+    const scale = Math.max(hi * 1.25, sum * 1.05), pc = v => Math.min(100, v / scale * 100);
+    $('#gauge').innerHTML = `<div class="fill" style="width:${pc(sum)}%"></div><div class="zone" style="left:${pc(lo)}%;width:${Math.max(.6, pc(hi) - pc(lo))}%"></div>`
+      + `<span class="lab" style="left:${pc(lo)}%">${lo}</span>` + (st.tol ? `<span class="lab" style="left:${pc(hi)}%">${hi}</span>` : '');
+  }
+  $('#b-again').style.display = isHost ? 'block' : 'none';
+  $('#rnote').textContent = isHost ? '' : 'ホストが「もう一回」を押すと次の計測が始まります。';
+}
+
+// ---------- 1台モード ----------
+let local = null;
+$('#b-local').onclick = async () => {
+  const names = $('#names').value.split(/\n|,|、/).map(s => s.trim()).filter(Boolean).slice(0, 20);
+  if (names.length < (mode === 'battle' ? 2 : 1)) return err('参加者を入力してください');
+  try { await initMic(); } catch(e) { return err('マイクを使えません：' + e.message); }
+  err(''); local = { ...settings(), names }; localRound();
+};
+async function localRound(){
+  const list = [];
+  for (const name of local.names) {
+    show('s-measure'); $('#who').textContent = name + ' の番'; $('#cd').textContent = '準備ができたら'; $('#peak').textContent = '最大 --';
+    $('#b-go').textContent = 'スタート'; $('#b-go').style.display = 'block';
+    await new Promise(r => $('#b-go').onclick = r);
+    const v = await runMeasure(name, local.secs, Date.now() + 3000);
+    list.push({ name, val: v }); await sleep(1300);
+  }
+  renderResult(local, list, true);
+}
+
+// ---------- オンラインモード（GAS） ----------
+let room = null, offset = 0, myRound = 0, poller = null, shownRound = -1;
+async function api(params){
+  const r = await fetch(GAS_URL + '?' + new URLSearchParams(params), { redirect: 'follow' });
+  const j = await r.json();
+  if (j.now) offset = j.now - Date.now();
+  if (j.error) throw new Error(j.error);
+  return j.room;
+}
+const myName = () => { const n = $('#myname').value.trim(); ls.set('vb_name', n); return n; };
+$('#b-create').onclick = async () => {
+  const name = myName(); if (!name) return err('名前を入力してください');
+  try { await initMic(); room = await api({ a:'create', pid, name, ...settings() }); enterRoom(); } catch(e) { err(e.message); }
+};
+$('#b-join').onclick = async () => {
+  const name = myName(), code = $('#code').value.trim(); if (!name) return err('名前を入力してください');
+  if (!/^\d{4}$/.test(code)) return err('部屋番号は4桁です');
+  try { await initMic(); room = await api({ a:'join', pid, name, code }); enterRoom(); } catch(e) { err(e.message); }
+};
+function enterRoom(){ err(''); myRound = room.round; shownRound = room.round; renderLobby(); show('s-lobby'); clearInterval(poller); poller = setInterval(poll, 1500); }
+const isHost = () => room && room.host === pid;
+function renderLobby(){
+  $('#rcode').textContent = room.code;
+  $('#rmode').textContent = MODE_NAME[room.mode] + (room.mode === 'target' ? `（目標 ${room.target}〜${room.target + room.tol} dB）` : '') + ` ・ ${room.secs}秒`;
+  const ps = Object.entries(room.players);
+  $('#plist').innerHTML = ps.map(([id,p]) => `<li><span>${esc(p.name)}${id === pid ? '（あなた）' : ''}</span>${id === room.host ? '<span class="tag">ホスト</span>' : ''}</li>`).join('');
+  $('#hostctl').style.display = isHost() ? 'block' : 'none';
+  $('#guestwait').style.display = isHost() ? 'none' : 'block';
+}
+let busy = false;
+async function poll(){
+  if (busy || !room) return; busy = true;
+  try {
+    room = await api({ a:'get', code: room.code });
+    if (room.status === 'go' && room.round > myRound) {
+      myRound = room.round;
+      const v = await runMeasure(room.players[pid]?.name || '', room.secs, room.startAt - offset);
+      $('#mnote').textContent = 'ほかの人の結果を待っています…';
+      await api({ a:'submit', code: room.code, pid, round: myRound, val: v }).then(r => room = r);
+    }
+    const ps = Object.values(room.players);
+    const allIn = ps.every(p => p.round === room.round && p.val != null);
+    const timeout = Date.now() + offset > room.startAt + room.secs * 1000 + 15000;
+    if (room.round > 0 && room.round > shownRound && myRound === room.round && (allIn || timeout)) {
+      shownRound = room.round;
+      renderResult(room, ps.map(p => ({ name: p.name, val: p.round === room.round ? p.val : null })), isHost());
+    } else if (room.round === 0 && $('#s-lobby').classList.contains('on')) renderLobby();
+    err('', '#err2');
+  } catch(e) { err('通信エラー：' + e.message, '#err2'); }
+  busy = false;
+}
+$('#b-start').onclick = async () => {
+  try { await initMic(); room = await api({ a:'start', code: room.code, pid }); poll(); } catch(e) { err(e.message, '#err2'); }
+};
+$('#b-leave').onclick = async () => {
+  clearInterval(poller); try { await api({ a:'leave', code: room.code, pid }); } catch(e) {}
+  room = null; show('s-home');
+};
+$('#b-again').onclick = () => {
+  if (local) return localRound();
+  $('#b-start').onclick();
+};
+$('#b-home').onclick = () => {
+  if (room) $('#b-leave').onclick(); else show('s-home');
+  local = null;
+};
+}
+</script>
+</body>
+</html>
