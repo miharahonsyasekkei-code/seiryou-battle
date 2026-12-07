@@ -38,7 +38,16 @@ button:disabled{opacity:.4}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 0 6px}
 header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weight:400}
 #mini{font-family:"Dela Gothic One";color:var(--mute);font-size:14px;white-space:nowrap}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;margin:12px 0 0}
+.chk input{width:22px;height:22px;flex:none}
+#m3opts{display:none}#m3opts.on{display:block}
+.refbox{text-align:center;margin:0 0 12px}
+.refbox .big{font-size:24px;color:var(--yel)}
+.pc{position:relative;height:170px;border-radius:12px;background:#0f0c0a;border:1px solid var(--line);margin:8px 0}
+.pc canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
 .mode{background:#0f0c0a;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:left;color:var(--ink);min-height:96px;display:block}
 .mode b{display:block;font-family:"Dela Gothic One";font-weight:400;font-size:19px;margin-bottom:4px}
 .mode span{font-size:13px;color:var(--mute);font-weight:400}
@@ -56,6 +65,17 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
     <div class="modes">
       <button class="mode sel" data-mode="battle"><b>対決</b><span>いちばん大きい声を出した人が勝ち</span></button>
       <button class="mode" data-mode="target"><b>ぴったり合計</b><span>全員の合計を目標〜目標+10dBに収める</span></button>
+      <button class="mode" data-mode="pitch"><b>音程あわせ</b><span>お手本が歌った音程に、みんなで合わせる</span></button>
+    </div>
+    <div id="m3opts">
+      <label for="pm">音の高さの判定</label>
+      <select id="pm">
+        <option value="fold" selected>オクターブ違いはOK（男女まざって遊ぶとき）</option>
+        <option value="key">キーが違ってもOK（メロディの形だけで勝負）</option>
+        <option value="exact">お手本と同じ高さで（いちばん難しい）</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="livepitch">歌っている間に自分の音程を表示（やさしいモード）</label>
+      <p class="note">お手本の人（みんなのスマホ：ホスト／1台：1人目）が歌のワンフレーズや鼻歌を歌います。ほかの人はそれをまねて歌い、メロディの音程が近い人の勝ちです。歌い出しのタイミングや速さが多少ずれても大丈夫です。</p>
     </div>
     <div id="m2opts">
       <div class="row">
@@ -65,7 +85,7 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
       <p class="note">目安：人数 × 70dB くらい。合計が「目標」〜「目標＋許容」に入ればクリア。超えたらドボン。</p>
     </div>
     <label for="secs">1回の計測時間</label>
-    <select id="secs"><option value="2">2秒</option><option value="3" selected>3秒</option><option value="5">5秒</option></select>
+    <select id="secs"><option value="2">2秒</option><option value="3" selected>3秒</option><option value="4">4秒</option><option value="5">5秒</option><option value="8">8秒</option></select>
   </div>
 
   <div class="card" id="online">
@@ -111,8 +131,10 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
     <div class="big" id="rcode">----</div>
     <div class="note" id="rmode"></div>
   </div>
+  <div class="card refbox" id="lref" style="display:none"><div class="note">お手本のメロディ</div><div class="big" id="lrefv">まだありません</div><div class="pc" id="lpc" style="display:none"><canvas></canvas></div><button class="ghost" id="b-play1" style="margin-top:8px">お手本の音を鳴らす</button></div>
   <div class="card"><b>参加者</b><ul class="plist" id="plist"></ul></div>
-  <div id="hostctl"><button class="hot" id="b-start">全員で計測スタート</button></div>
+  <div id="hostctl"><button class="hot" id="b-start">全員で計測スタート</button>
+    <button id="b-ref" style="margin-top:10px;display:none">お手本を録音してスタート</button></div>
   <p class="card note" id="guestwait" style="text-align:center">ホストのスタートを待っています…</p>
   <button class="ghost" id="b-leave" style="margin-top:10px">退出する</button>
   <p class="err" id="err2"></p>
@@ -129,11 +151,14 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
 #bar{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,var(--ok),var(--yel) 60%,var(--hot) 85%,var(--ng))}
 #pk{position:absolute;left:0;right:0;height:3px;background:#fff;bottom:0}
 #peak{font-size:20px;color:var(--yel)}
+#s-measure.pitch .meter{height:110px}#s-measure.pitch #live{font-size:64px}
 </style>
 <!-- 計測 -->
 <section class="scr" id="s-measure">
   <div class="big" id="who"></div>
   <div class="big" id="cd"></div>
+  <div class="big" id="note" style="font-size:28px;color:var(--yel);min-height:1.2em"></div>
+  <div class="pc" id="mpc" style="display:none"><canvas></canvas></div>
   <div class="stage">
     <div><div class="big" id="live">0<small>dB</small></div><div class="big" id="peak">最大 --</div></div>
     <div class="meter"><div id="bar"></div><div id="pk"></div></div>
@@ -161,6 +186,7 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
 <!-- 結果 -->
 <section class="scr" id="s-result">
   <div class="big" id="verdict"></div>
+  <div class="refbox" id="rref" style="display:none"><div class="pc" id="rpc"><canvas></canvas></div><div class="legend" id="rleg"></div><div class="note" id="rrefv"></div><button class="ghost" id="b-play2" style="margin-top:8px">お手本の音を鳴らす</button></div>
   <div id="sumbox" style="display:none">
     <div id="sumline"></div>
     <div class="gauge" id="gauge"></div>
@@ -170,6 +196,7 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
     <button class="hot" id="b-again">もう一回</button>
     <button class="ghost" id="b-home">ホームへ</button>
   </div>
+  <button id="b-reref" style="margin-top:10px;display:none">お手本を録り直してもう一回</button>
   <p class="note" id="rnote" style="text-align:center"></p>
 </section>
 
@@ -183,7 +210,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0,0); };
 const err = (m, el='#err') => { $(el).textContent = m || ''; };
-const MODE_NAME = {battle:'対決モード', target:'ぴったり合計モード'};
+const MODE_NAME = {battle:'対決モード', target:'ぴったり合計モード', pitch:'音程あわせモード'};
+const PM_NAME = {fold:'オクターブ違いOK', key:'キー違いOK', exact:'同じ高さで'};
+const COLORS = ['#ff5a1f','#4fd1a5','#7cc4ff','#ff7ad9','#c9a6ff','#9be15d'];
 
 // ---------- 設定 ----------
 let mode = 'battle';
@@ -195,69 +224,236 @@ document.querySelectorAll('.mode').forEach(b => b.onclick = () => {
   mode = b.dataset.mode;
   document.querySelectorAll('.mode').forEach(x => x.classList.toggle('sel', x === b));
   $('#m2opts').classList.toggle('on', mode === 'target');
+  $('#m3opts').classList.toggle('on', mode === 'pitch');
 });
 if (!GAS_URL) { $('#online').style.display = 'none'; $('#offline-note').style.display = 'block'; }
-const settings = () => ({ mode, target: +$('#target').value || 300, tol: Math.max(0, +$('#tol').value || 0), secs: +$('#secs').value || 3 });
+const settings = () => ({ mode, target: +$('#target').value || 300, tol: Math.max(0, +$('#tol').value || 0), secs: +$('#secs').value || 3,
+  pm: $('#pm').value, live: $('#livepitch').checked ? 1 : 0 });
+
+// ---------- メロディ（音程の時系列）----------
+// 音程は「A4(440Hz)からのセント」で扱う。1秒20コマ（50msごと）、声が無いコマは null
+const FPS = 20;
+const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const DOREMI = ['ド','ド#','レ','レ#','ミ','ファ','ファ#','ソ','ソ#','ラ','ラ#','シ'];
+const hz2c = f => 1200 * Math.log2(f / 440);
+const c2hz = c => 440 * 2 ** (c / 1200);
+function noteName(c){ const m = Math.round(69 + c / 100); const k = ((m % 12) + 12) % 12; return `${DOREMI[k]}（${NOTE[k]}${Math.floor(m / 12) - 1}）`; }
+const median = a => { const s = [...a].sort((x,y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const voiced = t => t.filter(v => v != null);
+const encT = t => t.map(v => v == null ? '' : Math.round(v)).join(',');
+const decT = s => String(s || '').split(',').map(v => v === '' ? null : +v);
+// 計測中の生データ [時刻ms, Hz] → 50msコマのセント列（前後の無音は切る）
+function toTrack(samples){
+  if (!samples.length) return [];
+  const t0 = samples[0][0], n = Math.ceil((samples[samples.length - 1][0] - t0) / (1000 / FPS)) + 1;
+  const bins = Array.from({length: n}, () => []);
+  for (const [t, f] of samples) if (f) bins[Math.floor((t - t0) / (1000 / FPS))].push(hz2c(f));
+  let tr = bins.map(b => b.length * 2 >= 1 ? median(b) : null);
+  // 3コマのメディアンで瞬間的な誤検出をならす
+  tr = tr.map((v, i) => { if (v == null) return null; const w = [tr[i-1], v, tr[i+1]].filter(x => x != null); return median(w); });
+  let a = tr.findIndex(v => v != null), b = tr.length - 1; while (b >= 0 && tr[b] == null) b--;
+  return a < 0 ? [] : tr.slice(a, b + 1);
+}
+// お手本と比べる：歌い出し・速さのズレはDTW（動的時間伸縮）で吸収し、合わせた点どうしの音程差の平均で採点
+function compare(ref, me, pm){
+  const a = voiced(ref), b = voiced(me);
+  if (b.length < 4 || a.length < 4) return { score: 0, err: null, shift: 0 };
+  let shift = median(b) - median(a);
+  shift = pm === 'key' ? shift : pm === 'fold' ? Math.round(shift / 1200) * 1200 : 0;
+  const n = a.length, m = b.length, W = Math.max(Math.abs(n - m) + 2, Math.ceil(Math.max(n, m) * 0.35));
+  const D = [], L = [];
+  for (let i = 0; i <= n; i++) { D.push(new Float64Array(m + 1).fill(Infinity)); L.push(new Uint16Array(m + 1)); }
+  D[0][0] = 0;
+  for (let i = 1; i <= n; i++) {
+    const jc = Math.round(i * m / n);
+    for (let j = Math.max(1, jc - W); j <= Math.min(m, jc + W); j++) {
+      let d = Math.abs(a[i-1] - (b[j-1] - shift));
+      if (pm === 'fold') d = Math.min(d, Math.abs(((d + 600) % 1200) - 600));   // コマ単位のオクターブ飛びも許す
+      d = Math.min(d, 600);
+      let best = D[i-1][j-1], len = L[i-1][j-1];
+      if (D[i-1][j] < best) { best = D[i-1][j]; len = L[i-1][j]; }
+      if (D[i][j-1] < best) { best = D[i][j-1]; len = L[i][j-1]; }
+      D[i][j] = best + d; L[i][j] = len + 1;
+    }
+  }
+  const e = D[n][m] / Math.max(1, L[n][m]);
+  const cover = Math.min(1, b.length / a.length / 0.6);   // お手本の6割より短いと減点
+  return { score: Math.max(0, Math.round((100 - e * 0.4) * cover)), err: Math.round(e), shift };
+}
+// 音程グラフ（お手本＋各自）
+function drawTracks(box, lines){
+  const cv = box.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
+  const Wd = cv.clientWidth, H = cv.clientHeight; if (!Wd) return;
+  cv.width = Wd * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, Wd, H);
+  const all = lines.flatMap(l => voiced(l.t));
+  if (!all.length) { g.fillStyle = '#bba896'; g.font = '13px sans-serif'; g.fillText('声を待っています…', 12, H / 2); return; }
+  const lo = Math.floor((Math.min(...all) - 150) / 100) * 100, hi = Math.ceil((Math.max(...all) + 150) / 100) * 100;
+  const len = Math.max(...lines.map(l => l.t.length), 2);
+  const x = i => 34 + i / (len - 1) * (Wd - 42), y = c => H - 8 - (c - lo) / (hi - lo) * (H - 16);
+  g.font = '11px sans-serif'; g.textBaseline = 'middle';
+  for (let c = lo; c <= hi; c += 100) {
+    const k = ((Math.round(69 + c / 100) % 12) + 12) % 12, main = k === 0 || k === 4 || k === 7 || k === 9;
+    g.strokeStyle = main ? '#3a2e25' : '#221b16'; g.beginPath(); g.moveTo(32, y(c)); g.lineTo(Wd, y(c)); g.stroke();
+    if (main && (hi - lo) / 100 < 30 || k === 9) { g.fillStyle = '#bba896'; g.fillText(DOREMI[k], 2, y(c)); }
+  }
+  for (const l of lines) {
+    g.strokeStyle = l.color; g.lineWidth = l.w || 3; g.lineCap = 'round'; g.beginPath();
+    let pen = false;
+    l.t.forEach((v, i) => { if (v == null) { pen = false; return; } const yy = y(v - (l.shift || 0)); pen ? g.lineTo(x(i), yy) : g.moveTo(x(i), yy); pen = true; });
+    g.stroke();
+  }
+}
+// お手本のメロディを電子音で再生
+let player = null;
+function playTrack(t){
+  if (!t || !voiced(t).length) return;
+  try {
+    const ctx = A.ctx || (A.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    ctx.resume(); if (player) { try { player.stop(); } catch(e) {} }
+    const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + .05, dt = 1 / FPS;
+    o.type = 'triangle'; g.gain.setValueAtTime(0, ctx.currentTime);
+    t.forEach((v, i) => { const tt = t0 + i * dt; if (v != null) o.frequency.setValueAtTime(c2hz(v), tt); g.gain.setTargetAtTime(v == null ? 0 : .3, tt, .015); });
+    g.gain.setTargetAtTime(0, t0 + t.length * dt, .03);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(t0 + t.length * dt + .3); player = o;
+  } catch(e) {}
+}
 
 // ---------- マイク ----------
-const A = { ctx:null, an:null, buf:null, sm:0 };
+const A = { ctx:null, an:null, buf:null, sm:0, yin:null, rms:0 };
 async function initMic(){
   if (A.an) { if (A.ctx.state !== 'running') await A.ctx.resume(); return; }
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('このブラウザではマイクが使えません（https で開いてください）');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
-  A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  A.ctx = A.ctx || new (window.AudioContext || window.webkitAudioContext)();
   const src = A.ctx.createMediaStreamSource(stream);
   A.an = A.ctx.createAnalyser(); A.an.fftSize = 2048;
-  A.buf = new Float32Array(A.an.fftSize);
+  A.buf = new Float32Array(A.an.fftSize); A.yin = new Float32Array(1024);
   src.connect(A.an);
   await A.ctx.resume();
   requestAnimationFrame(loop);
 }
-// dBFS → 目安のdB（+100 の換算 + 端末補正）
+// dBFS → 目安のdB（+100 の換算 + 端末補正）。A.buf を更新する
 function readDb(){
   A.an.getFloatTimeDomainData(A.buf);
   let s = 0; for (let i = 0; i < A.buf.length; i++) s += A.buf[i] * A.buf[i];
-  const db = 20 * Math.log10(Math.sqrt(s / A.buf.length) + 1e-10) + 100 + (+$('#cal').value || 0);
+  A.rms = Math.sqrt(s / A.buf.length);
+  const db = 20 * Math.log10(A.rms + 1e-10) + 100 + (+$('#cal').value || 0);
   return Math.max(0, Math.min(130, db));
 }
-let meas = null; // {end, peak, resolve}
-function loop(){
+// YIN法で基本周波数を推定（70〜1000Hz）。声が小さい・ガサガサのときは 0
+function detectPitch(){
+  if (A.rms < 0.01) return 0;
+  const b = A.buf, sr = A.ctx.sampleRate, W = 1024, d = A.yin;
+  const minT = Math.floor(sr / 1000), maxT = Math.min(Math.floor(sr / 70), b.length - W - 1, d.length - 2);
+  let run = 0; d[0] = 1;
+  for (let t = 1; t <= maxT + 1; t++) {
+    let s = 0; for (let i = 0; i < W; i++) { const x = b[i] - b[i + t]; s += x * x; }
+    run += s; d[t] = run ? s * t / run : 1;
+  }
+  for (let t = minT; t <= maxT; t++) {
+    if (d[t] < 0.15) {
+      while (t < maxT && d[t + 1] < d[t]) t++;
+      const a = d[t - 1], c = d[t], e = d[t + 1], den = a + e - 2 * c;
+      return sr / (t + (den ? (a - e) / (2 * den) : 0));
+    }
+  }
+  return 0;
+}
+let meas = null;   // {kind, end, peak, samples, show, resolve}
+let pitchLive = false, lastDraw = 0;
+function loop(now){
   const d = readDb();
   A.sm = A.sm * 0.6 + d * 0.4;
   $('#mini').textContent = Math.round(A.sm) + ' dB';
   $('#live').firstChild.nodeValue = Math.round(A.sm);
   $('#bar').style.height = Math.min(100, A.sm / 120 * 100) + '%';
+  if ((meas && meas.kind === 'pitch') || pitchLive) {
+    const f = detectPitch();
+    if (meas) meas.samples.push([performance.now(), f]);
+    if (pitchLive || (meas && meas.show)) {
+      $('#note').textContent = f ? `${noteName(hz2c(f))} ${f.toFixed(0)}Hz` : '…';
+      if (meas && now - lastDraw > 100) { lastDraw = now; drawTracks($('#mpc'), [...meas.guide, { t: toTrack(meas.samples), color: '#ff5a1f' }]); }
+    }
+  }
   if (meas) {
     if (A.sm > meas.peak) meas.peak = A.sm;
     $('#pk').style.bottom = Math.min(100, meas.peak / 120 * 100) + '%';
     $('#peak').textContent = '最大 ' + meas.peak.toFixed(1);
-    if (performance.now() >= meas.end) { const m = meas; meas = null; m.resolve(Math.round(m.peak * 10) / 10); }
+    if (performance.now() >= meas.end) {
+      const m = meas; meas = null;
+      m.resolve(m.kind === 'pitch' ? toTrack(m.samples) : Math.round(m.peak * 10) / 10);
+    }
   }
   requestAnimationFrame(loop);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// startAtLocal までカウントダウン → secs 秒計測 → 最大値を返す
-async function runMeasure(name, secs, startAtLocal){
+// startAtLocal までカウントダウン → secs 秒計測。kind:'db'→最大dB / 'pitch'→メロディ（セント列）
+async function runMeasure(name, secs, startAtLocal, kind = 'db', showLive = false, guide = []){
+  const pitch = kind === 'pitch';
   show('s-measure'); $('#b-go').style.display = 'none';
-  $('#who').textContent = name; $('#peak').textContent = '最大 --'; $('#pk').style.bottom = '0';
-  $('#mnote').textContent = 'スマホのマイク（下側）を口に向け、距離は同じくらいに。';
+  $('#s-measure').classList.toggle('pitch', pitch);
+  $('#who').textContent = name; $('#peak').textContent = '最大 --'; $('#pk').style.bottom = '0'; $('#note').textContent = '';
+  $('#mpc').style.display = pitch && showLive ? 'block' : 'none';
+  $('#mnote').textContent = pitch ? `${secs}秒間、お手本のフレーズを歌ってください。` : 'スマホのマイク（下側）を口に向け、距離は同じくらいに。';
   while (Date.now() < startAtLocal) { $('#cd').textContent = Math.ceil((startAtLocal - Date.now()) / 1000) + ''; await sleep(100); }
-  $('#cd').textContent = 'さけべ！';
-  const v = await new Promise(res => { meas = { end: performance.now() + secs * 1000, peak: 0, resolve: res }; });
-  $('#cd').textContent = v.toFixed(1) + ' dB'; $('#mnote').textContent = '';
+  $('#cd').textContent = pitch ? '歌って！' : 'さけべ！';
+  const v = await new Promise(res => { meas = { kind, end: performance.now() + secs * 1000, peak: 0, samples: [], show: showLive, guide, resolve: res }; });
+  if (pitch) { $('#cd').textContent = voiced(v).length >= 4 ? 'OK' : '声がとれませんでした'; $('#note').textContent = ''; }
+  else $('#cd').textContent = v.toFixed(1) + ' dB';
+  $('#mnote').textContent = '';
   if (navigator.vibrate) navigator.vibrate(120);
   return v;
 }
+// お手本を録る（とれるまで最大3回）
+async function recordRef(name, secs){
+  for (let i = 0; i < 3; i++) {
+    const t = await runMeasure(name + '（お手本）', secs, Date.now() + 3000, 'pitch', true);
+    if (voiced(t).length >= secs * FPS / 4) { await sleep(1200); return t; }
+    $('#mnote').textContent = 'もう少し大きな声で、はっきり歌ってください。もう一度録ります。'; await sleep(2000);
+  }
+  return null;
+}
 
 $('#b-test').onclick = async () => {
-  try { await initMic(); err(''); show('s-measure'); $('#who').textContent = 'マイクテスト'; $('#cd').textContent = '';
-    $('#b-go').style.display = 'block'; $('#b-go').textContent = 'もどる'; $('#b-go').onclick = () => show('s-home');
+  try { await initMic(); err(''); show('s-measure'); $('#s-measure').classList.remove('pitch'); $('#mpc').style.display = 'none';
+    $('#who').textContent = 'マイクテスト'; $('#cd').textContent = ''; pitchLive = true;
+    $('#mnote').textContent = '音量と音程（声を伸ばすと表示）を確認できます。';
+    $('#b-go').style.display = 'block'; $('#b-go').textContent = 'もどる'; $('#b-go').onclick = () => { pitchLive = false; $('#note').textContent = ''; show('s-home'); };
   } catch(e) { err('マイクを使えません：' + e.message); }
 };
+$('#b-play1').onclick = () => playTrack(room && decT(room.ref));
+$('#b-play2').onclick = () => playTrack(local ? local.ref : room && decT(room.ref));
 
 // ---------- 結果表示 ----------
-function renderResult(st, list, isHost){
+// list: [{name, val, track?}]  音程モードの val は点数（0〜100）、err は平均ズレ(セント)
+function renderResult(st, list, isHost, myTrack){
   show('s-result');
+  const pitch = st.mode === 'pitch';
+  $('#rref').style.display = pitch ? 'block' : 'none';
+  $('#b-reref').style.display = pitch && isHost ? 'block' : 'none';
+  $('#b-again').style.display = isHost ? 'block' : 'none';
+  $('#b-again').textContent = pitch ? '同じお手本でもう一回' : 'もう一回';
+  $('#rnote').textContent = isHost ? '' : 'ホストが「もう一回」を押すと次の計測が始まります。';
+  $('#verdict').style.color = 'var(--yel)';
+  if (pitch) {
+    $('#sumbox').style.display = 'none';
+    const ref = st.refT;
+    const rows = [...list].sort((a,b) => (b.val ?? -1) - (a.val ?? -1));
+    $('#rank').innerHTML = rows.map((p,i) => `<li><span class="n">${i+1}</span><span>${esc(p.name)}<br><small class="note">${p.err == null ? (p.val == null ? '未計測' : '声がとれず') : '平均ズレ ' + p.err + 'セント' + (st.pm === 'key' && Math.abs(p.shift) >= 50 ? `・キー${p.shift > 0 ? '+' : ''}${Math.round(p.shift / 100)}` : '')}</small></span>`
+      + `<span class="v">${p.val == null ? '--' : p.val + '点'}</span><span class="b"><i style="width:${p.val || 0}%"></i></span></li>`).join('');
+    const top = rows[0];
+    $('#verdict').textContent = !top || !top.val ? '判定できず…' : rows[1] && rows[1].val === top.val ? '引き分け！' : top.name + ' がいちばん近い！';
+    // グラフ：お手本（黄・太線）と、各自のメロディ（キー・オクターブ補正後）
+    const lines = [{ t: ref, color: '#ffd23f', w: 5 }], leg = ['<span><i style="background:#ffd23f"></i>お手本</span>'];
+    list.filter(p => p.track).slice(0, COLORS.length).forEach((p, i) => { lines.push({ t: p.track, color: COLORS[i], shift: p.shift }); leg.push(`<span><i style="background:${COLORS[i]}"></i>${esc(p.name)}</span>`); });
+    $('#rleg').innerHTML = leg.join('');
+    const vs = voiced(ref);
+    $('#rrefv').textContent = vs.length ? `お手本の音域：${noteName(Math.min(...vs))} 〜 ${noteName(Math.max(...vs))}` : '';
+    requestAnimationFrame(() => drawTracks($('#rpc'), lines));
+    return;
+  }
+  $('#rref').style.display = 'none';
   const sorted = [...list].sort((a,b) => (b.val ?? -1) - (a.val ?? -1));
   const max = Math.max(1, ...sorted.map(p => p.val || 0));
   $('#rank').innerHTML = sorted.map((p,i) => `<li><span class="n">${i+1}</span><span>${esc(p.name)}</span><span class="v">${p.val == null ? '未計測' : p.val.toFixed(1) + ' dB'}</span><span class="b"><i style="width:${(p.val||0)/max*100}%"></i></span></li>`).join('');
@@ -267,7 +463,6 @@ function renderResult(st, list, isHost){
     const top = sorted[0];
     const tie = sorted[1] && sorted[1].val === top.val;
     $('#verdict').textContent = tie ? '引き分け！' : top.name + ' の勝ち！';
-    $('#verdict').style.color = 'var(--yel)';
   } else {
     const sum = Math.round(done.reduce((a,p) => a + p.val, 0) * 10) / 10;
     const lo = st.target, hi = st.target + st.tol;
@@ -280,32 +475,47 @@ function renderResult(st, list, isHost){
     $('#gauge').innerHTML = `<div class="fill" style="width:${pc(sum)}%"></div><div class="zone" style="left:${pc(lo)}%;width:${Math.max(.6, pc(hi) - pc(lo))}%"></div>`
       + `<span class="lab" style="left:${pc(lo)}%">${lo}</span>` + (st.tol ? `<span class="lab" style="left:${pc(hi)}%">${hi}</span>` : '');
   }
-  $('#b-again').style.display = isHost ? 'block' : 'none';
-  $('#rnote').textContent = isHost ? '' : 'ホストが「もう一回」を押すと次の計測が始まります。';
 }
 
 // ---------- 1台モード ----------
 let local = null;
 $('#b-local').onclick = async () => {
   const names = $('#names').value.split(/\n|,|、/).map(s => s.trim()).filter(Boolean).slice(0, 20);
-  if (names.length < (mode === 'battle' ? 2 : 1)) return err('参加者を入力してください');
+  const need = mode === 'target' ? 1 : 2;
+  if (names.length < need) return err(mode === 'pitch' ? 'お手本＋1人以上（2人以上）入力してください' : '参加者を入力してください');
   try { await initMic(); } catch(e) { return err('マイクを使えません：' + e.message); }
-  err(''); local = { ...settings(), names }; localRound();
+  err(''); local = { ...settings(), names, ref: null }; localRound(true);
 };
-async function localRound(){
-  const list = [];
-  for (const name of local.names) {
-    show('s-measure'); $('#who').textContent = name + ' の番'; $('#cd').textContent = '準備ができたら'; $('#peak').textContent = '最大 --';
-    $('#b-go').textContent = 'スタート'; $('#b-go').style.display = 'block';
-    await new Promise(r => $('#b-go').onclick = r);
-    const v = await runMeasure(name, local.secs, Date.now() + 3000);
-    list.push({ name, val: v }); await sleep(1300);
+async function waitTurn(label){
+  show('s-measure'); $('#s-measure').classList.toggle('pitch', local.mode === 'pitch'); $('#mpc').style.display = 'none';
+  $('#who').textContent = label; $('#cd').textContent = '準備ができたら'; $('#peak').textContent = '最大 --'; $('#note').textContent = ''; $('#mnote').textContent = '';
+  $('#b-go').textContent = 'スタート'; $('#b-go').style.display = 'block';
+  await new Promise(r => $('#b-go').onclick = r);
+}
+async function localRound(newRef){
+  const pitch = local.mode === 'pitch';
+  let names = local.names;
+  if (pitch) {
+    if (newRef || !local.ref) {
+      await waitTurn(names[0] + ' がお手本');
+      local.ref = await recordRef(names[0], local.secs);
+      if (!local.ref) { show('s-home'); return err('お手本がうまく録れませんでした。静かな場所で、もう少し大きな声で試してください。'); }
+    }
+    names = names.slice(1);
   }
-  renderResult(local, list, true);
+  const list = [];
+  for (const name of names) {
+    await waitTurn(name + ' の番');
+    const v = await runMeasure(name, local.secs, Date.now() + 3000, pitch ? 'pitch' : 'db', pitch && !!local.live, pitch ? [{ t: local.ref, color: '#ffd23f', w: 5 }] : []);
+    if (pitch) { const r = compare(local.ref, v, local.pm); list.push({ name, val: r.score, err: r.err, shift: r.shift, track: v }); }
+    else list.push({ name, val: v });
+    await sleep(1300);
+  }
+  renderResult({ ...local, refT: local.ref }, list, true);
 }
 
 // ---------- オンラインモード（GAS） ----------
-let room = null, offset = 0, myRound = 0, poller = null, shownRound = -1;
+let room = null, offset = 0, myRound = 0, poller = null, shownRound = -1, myTrack = null, myRes = null;
 async function api(params){
   const r = await fetch(GAS_URL + '?' + new URLSearchParams(params), { redirect: 'follow' });
   const j = await r.json();
@@ -323,49 +533,79 @@ $('#b-join').onclick = async () => {
   if (!/^\d{4}$/.test(code)) return err('部屋番号は4桁です');
   try { await initMic(); room = await api({ a:'join', pid, name, code }); enterRoom(); } catch(e) { err(e.message); }
 };
-function enterRoom(){ err(''); myRound = room.round; shownRound = room.round; renderLobby(); show('s-lobby'); clearInterval(poller); poller = setInterval(poll, 1500); }
+function enterRoom(){ err(''); local = null; myRound = room.round; shownRound = room.round; renderLobby(); show('s-lobby'); clearInterval(poller); poller = setInterval(poll, 1500); }
 const isHost = () => room && room.host === pid;
 function renderLobby(){
+  const pitch = room.mode === 'pitch', ref = decT(room.ref), has = voiced(ref).length > 0;
   $('#rcode').textContent = room.code;
-  $('#rmode').textContent = MODE_NAME[room.mode] + (room.mode === 'target' ? `（目標 ${room.target}〜${room.target + room.tol} dB）` : '') + ` ・ ${room.secs}秒`;
+  $('#rmode').textContent = MODE_NAME[room.mode] + (room.mode === 'target' ? `（目標 ${room.target}〜${room.target + room.tol} dB）` : '')
+    + (pitch ? `（${PM_NAME[room.pm] || PM_NAME.fold}）` : '') + ` ・ ${room.secs}秒`;
+  $('#lref').style.display = pitch ? 'block' : 'none';
+  $('#lrefv').textContent = has ? '' : 'ホストが歌って録音します';
+  $('#lpc').style.display = has ? 'block' : 'none'; if (has) requestAnimationFrame(() => drawTracks($('#lpc'), [{ t: ref, color: '#ffd23f', w: 5 }]));
+  $('#b-play1').style.display = has ? 'block' : 'none';
   const ps = Object.entries(room.players);
-  $('#plist').innerHTML = ps.map(([id,p]) => `<li><span>${esc(p.name)}${id === pid ? '（あなた）' : ''}</span>${id === room.host ? '<span class="tag">ホスト</span>' : ''}</li>`).join('');
+  $('#plist').innerHTML = ps.map(([id,p]) => `<li><span>${esc(p.name)}${id === pid ? '（あなた）' : ''}</span>${id === room.host ? `<span class="tag">${pitch ? 'ホスト・お手本' : 'ホスト'}</span>` : ''}</li>`).join('');
   $('#hostctl').style.display = isHost() ? 'block' : 'none';
+  $('#b-start').style.display = pitch && !has ? 'none' : 'block';
+  $('#b-start').textContent = pitch ? '同じお手本でスタート' : '全員で計測スタート';
+  $('#b-ref').style.display = pitch ? 'block' : 'none';
   $('#guestwait').style.display = isHost() ? 'none' : 'block';
+  $('#guestwait').textContent = pitch ? 'ホストの歌をよく聞いておぼえてください。ホストが録音したあと、みなさんの番です。' : 'ホストのスタートを待っています…';
 }
 let busy = false;
 async function poll(){
   if (busy || !room) return; busy = true;
   try {
     room = await api({ a:'get', code: room.code });
+    const pitch = room.mode === 'pitch';
     if (room.status === 'go' && room.round > myRound) {
-      myRound = room.round;
-      const v = await runMeasure(room.players[pid]?.name || '', room.secs, room.startAt - offset);
-      $('#mnote').textContent = 'ほかの人の結果を待っています…';
-      await api({ a:'submit', code: room.code, pid, round: myRound, val: v }).then(r => room = r);
+      myRound = room.round; myTrack = null; myRes = null;
+      if (pitch && isHost()) {   // お手本役は計測しない
+        show('s-measure'); $('#mpc').style.display = 'none'; $('#who').textContent = 'みんなが歌っています'; $('#cd').textContent = ''; $('#note').textContent = ''; $('#mnote').textContent = '結果を待っています…';
+      } else {
+        const ref = decT(room.ref);
+        const v = await runMeasure(room.players[pid]?.name || '', room.secs, room.startAt - offset, pitch ? 'pitch' : 'db', pitch && !!room.live, pitch ? [{ t: ref, color: '#ffd23f', w: 5 }] : []);
+        $('#mnote').textContent = 'ほかの人の結果を待っています…';
+        let p = { a:'submit', code: room.code, pid, round: myRound, val: v };
+        if (pitch) { myTrack = v; myRes = compare(ref, v, room.pm); p = { ...p, val: myRes.score, err: myRes.err ?? '', shift: Math.round(myRes.shift) }; }
+        room = await api(p);
+      }
     }
-    const ps = Object.values(room.players);
+    const ps = Object.entries(room.players).filter(([id]) => !(pitch && id === room.host)).map(([id,p]) => ({ ...p, id }));
     const allIn = ps.every(p => p.round === room.round && p.val != null);
     const timeout = Date.now() + offset > room.startAt + room.secs * 1000 + 15000;
     if (room.round > 0 && room.round > shownRound && myRound === room.round && (allIn || timeout)) {
       shownRound = room.round;
-      renderResult(room, ps.map(p => ({ name: p.name, val: p.round === room.round ? p.val : null })), isHost());
+      const list = ps.map(p => { const cur = p.round === room.round; return { name: p.name, val: cur ? p.val : null, err: cur && p.err !== '' && p.err != null ? +p.err : null, shift: cur ? +p.shift || 0 : 0, track: p.id === pid ? myTrack : null }; });
+      renderResult({ ...room, refT: decT(room.ref) }, list, isHost());
     } else if (room.round === 0 && $('#s-lobby').classList.contains('on')) renderLobby();
     err('', '#err2');
   } catch(e) { err('通信エラー：' + e.message, '#err2'); }
   busy = false;
 }
-$('#b-start').onclick = async () => {
-  try { await initMic(); room = await api({ a:'start', code: room.code, pid }); poll(); } catch(e) { err(e.message, '#err2'); }
-};
+async function hostStart(withRef){
+  try {
+    await initMic();
+    const p = { a:'start', code: room.code, pid };
+    if (withRef) {
+      busy = true;   // 録音中はポーリングを止める
+      const t = await recordRef(room.players[pid]?.name || 'ホスト', room.secs);
+      busy = false;
+      if (!t) { renderLobby(); show('s-lobby'); return err('お手本がうまく録れませんでした。もう一度どうぞ。', '#err2'); }
+      p.ref = encT(t);
+    }
+    room = await api(p); poll();
+  } catch(e) { busy = false; err(e.message, '#err2'); }
+}
+$('#b-start').onclick = () => hostStart(false);
+$('#b-ref').onclick = () => hostStart(true);
 $('#b-leave').onclick = async () => {
   clearInterval(poller); try { await api({ a:'leave', code: room.code, pid }); } catch(e) {}
   room = null; show('s-home');
 };
-$('#b-again').onclick = () => {
-  if (local) return localRound();
-  $('#b-start').onclick();
-};
+$('#b-again').onclick = () => local ? localRound(false) : hostStart(false);
+$('#b-reref').onclick = () => local ? localRound(true) : hostStart(true);
 $('#b-home').onclick = () => {
   if (room) $('#b-leave').onclick(); else show('s-home');
   local = null;
