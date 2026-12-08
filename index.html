@@ -66,6 +66,7 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
       <button class="mode sel" data-mode="battle"><b>対決</b><span>いちばん大きい声を出した人が勝ち</span></button>
       <button class="mode" data-mode="target"><b>ぴったり合計</b><span>全員の合計を目標〜目標+10dBに収める</span></button>
       <button class="mode" data-mode="pitch"><b>音程あわせ</b><span>お手本が歌った音程に、みんなで合わせる</span></button>
+      <button class="mode" data-mode="whose"><b>誰の声選手権</b><span>声色を変えた録音を聞いて、誰の声か当てる</span></button>
     </div>
     <div id="m3opts">
       <label for="pm">音の高さの判定</label>
@@ -133,7 +134,10 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
   </div>
   <div class="card refbox" id="lref" style="display:none"><div class="note">お手本のメロディ</div><div class="big" id="lrefv">まだありません</div><div class="pc" id="lpc" style="display:none"><canvas></canvas></div><button class="ghost" id="b-play1" style="margin-top:8px">お手本の音を鳴らす</button></div>
   <div class="card"><b>参加者</b><ul class="plist" id="plist"></ul></div>
-  <div id="hostctl"><button class="hot" id="b-start">全員で計測スタート</button>
+  <div id="hostctl">
+    <div class="card" id="wth" style="display:none"><label for="w-th" style="margin-top:0">お題（全員がこの文を、声色を変えて読みます）</label>
+      <div class="row"><input id="w-th" maxlength="40"><button class="ghost" id="w-rand">ランダム</button></div></div>
+    <button class="hot" id="b-start">全員で計測スタート</button>
     <button id="b-ref" style="margin-top:10px;display:none">お手本を録音してスタート</button></div>
   <p class="card note" id="guestwait" style="text-align:center">ホストのスタートを待っています…</p>
   <button class="ghost" id="b-leave" style="margin-top:10px">退出する</button>
@@ -184,6 +188,47 @@ header h1{font-size:30px;color:var(--yel)}header h1 b{color:var(--hot);font-weig
 #sumline{text-align:center;font-family:"Dela Gothic One";font-size:22px}
 </style>
 <!-- 結果 -->
+<style>
+#s-whose .refbox .big{font-size:24px;color:var(--yel)}
+#w-recbtn{min-height:84px;font-size:22px}#w-recbtn.rec{background:var(--ng);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.7}}
+#w-time{text-align:center;font-family:"Dela Gothic One";font-size:20px;margin:10px 0}
+#w-qplay{min-height:96px;font-size:26px}
+#w-votes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0}
+#w-ans{font-size:clamp(28px,9vw,44px);color:var(--yel);text-align:center;margin:6px 0 12px}
+</style>
+<!-- 誰の声選手権 -->
+<section class="scr" id="s-whose">
+  <div id="w-rec">
+    <div class="card refbox"><div class="note">お題（この文を、声色を変えて読んでください）</div><div class="big" id="w-theme"></div></div>
+    <div id="w-recarea">
+      <p class="note">ほかの人に聞こえない場所（別の部屋など）で録音してください。最大6秒。だれの声か、バレないように！</p>
+      <button class="hot" id="w-recbtn">● 録音する</button>
+      <div id="w-time">0.0 / 6秒</div>
+      <div class="row"><button class="ghost" id="w-play" disabled>聞いてみる</button><button id="w-send" disabled>これで送信</button></div>
+    </div>
+    <p class="card note" id="w-recwait"></p>
+    <button class="hot" id="w-quizstart" style="display:none">クイズを始める</button>
+  </div>
+  <div id="w-quiz">
+    <div class="big" id="w-qno" style="text-align:center;font-size:22px;margin:12px 0"></div>
+    <button class="hot" id="w-qplay">▶ 声を聞く</button>
+    <p class="card" id="w-mine" style="display:none;text-align:center"><b>これはあなたの声です！</b><br><span class="note">今回は投票なし。バレないように、すずしい顔で…</span></p>
+    <p class="note" id="w-ask" style="margin:16px 0 0">誰の声だと思う？</p>
+    <div id="w-votes"></div>
+    <p class="note" id="w-vstat"></p>
+    <button id="w-reveal" style="display:none">答え合わせ</button>
+  </div>
+  <div id="w-rev">
+    <div class="big" id="w-rno" style="text-align:center;font-size:22px;margin:12px 0 4px"></div>
+    <div class="big" id="w-ans"></div>
+    <button class="ghost" id="w-rplay">もう一度聞く</button>
+    <div class="card"><ul class="plist" id="w-rlist"></ul></div>
+    <button class="hot" id="w-next" style="display:none">次の問題へ</button>
+  </div>
+  <p class="err" id="err3"></p>
+</section>
+
 <section class="scr" id="s-result">
   <div class="big" id="verdict"></div>
   <div class="refbox" id="rref" style="display:none"><div class="pc" id="rpc"><canvas></canvas></div><div class="legend" id="rleg"></div><div class="note" id="rrefv"></div><button class="ghost" id="b-play2" style="margin-top:8px">お手本の音を鳴らす</button></div>
@@ -210,7 +255,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0,0); };
 const err = (m, el='#err') => { $(el).textContent = m || ''; };
-const MODE_NAME = {battle:'対決モード', target:'ぴったり合計モード', pitch:'音程あわせモード'};
+const MODE_NAME = {battle:'対決モード', target:'ぴったり合計モード', pitch:'音程あわせモード', whose:'誰の声選手権'};
 const PM_NAME = {fold:'オクターブ違いOK', key:'キー違いOK', exact:'同じ高さで'};
 const COLORS = ['#ff5a1f','#4fd1a5','#7cc4ff','#ff7ad9','#c9a6ff','#9be15d'];
 
@@ -326,7 +371,7 @@ async function initMic(){
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('このブラウザではマイクが使えません（https で開いてください）');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
   A.ctx = A.ctx || new (window.AudioContext || window.webkitAudioContext)();
-  const src = A.ctx.createMediaStreamSource(stream);
+  const src = A.src = A.ctx.createMediaStreamSource(stream);
   A.an = A.ctx.createAnalyser(); A.an.fftSize = 2048;
   A.buf = new Float32Array(A.an.fftSize); A.yin = new Float32Array(1024);
   src.connect(A.an);
@@ -430,6 +475,18 @@ $('#b-play2').onclick = () => playTrack(local ? local.ref : room && decT(room.re
 function renderResult(st, list, isHost, myTrack){
   show('s-result');
   const pitch = st.mode === 'pitch';
+  if (st.mode === 'whose') {
+    $('#rref').style.display = 'none'; $('#sumbox').style.display = 'none'; $('#b-reref').style.display = 'none';
+    $('#b-again').style.display = isHost ? 'block' : 'none'; $('#b-again').textContent = 'もう一回（お題を決める）';
+    const rows = [...list].sort((a,b) => b.val - a.val || b.fooled - a.fooled);
+    $('#rank').innerHTML = rows.map((p,i) => `<li><span class="n">${i+1}</span><span>${esc(p.name)}<br><small class="note">だました人数 ${p.fooled}人</small></span><span class="v">${p.val}問正解</span><span class="b"><i style="width:${st.qn > 1 ? p.val / (st.qn - 1) * 100 : 0}%"></i></span></li>`).join('');
+    const top = rows[0], tie = rows[1] && rows[1].val === top.val;
+    $('#verdict').style.color = 'var(--yel)';
+    $('#verdict').textContent = !top ? '' : tie ? '同点優勝！' : '優勝 ' + top.name + '！';
+    const fool = [...list].sort((a,b) => b.fooled - a.fooled)[0];
+    $('#rnote').textContent = (fool && fool.fooled ? `だまし賞：${fool.name}（${fool.fooled}人をだました）　` : '') + (isHost ? '' : 'ホストが「もう一回」を押すと、次のお題に進みます。');
+    return;
+  }
   $('#rref').style.display = pitch ? 'block' : 'none';
   $('#b-reref').style.display = pitch && isHost ? 'block' : 'none';
   $('#b-again').style.display = isHost ? 'block' : 'none';
@@ -481,6 +538,7 @@ function renderResult(st, list, isHost, myTrack){
 let local = null;
 $('#b-local').onclick = async () => {
   const names = $('#names').value.split(/\n|,|、/).map(s => s.trim()).filter(Boolean).slice(0, 20);
+  if (mode === 'whose') return err('誰の声選手権は「みんなのスマホで」遊ぶモードです（部屋をつくる／参加する）');
   const need = mode === 'target' ? 1 : 2;
   if (names.length < need) return err(mode === 'pitch' ? 'お手本＋1人以上（2人以上）入力してください' : '参加者を入力してください');
   try { await initMic(); } catch(e) { return err('マイクを使えません：' + e.message); }
@@ -548,16 +606,19 @@ function renderLobby(){
   $('#plist').innerHTML = ps.map(([id,p]) => `<li><span>${esc(p.name)}${id === pid ? '（あなた）' : ''}</span>${id === room.host ? `<span class="tag">${pitch ? 'ホスト・お手本' : 'ホスト'}</span>` : ''}</li>`).join('');
   $('#hostctl').style.display = isHost() ? 'block' : 'none';
   $('#b-start').style.display = pitch && !has ? 'none' : 'block';
-  $('#b-start').textContent = pitch ? '同じお手本でスタート' : '全員で計測スタート';
+  $('#b-start').textContent = pitch ? '同じお手本でスタート' : room.mode === 'whose' ? '録音タイムスタート' : '全員で計測スタート';
+  $('#wth').style.display = room.mode === 'whose' ? 'block' : 'none';
+  if (room.mode === 'whose' && !$('#w-th').value) $('#w-th').value = randTheme();
   $('#b-ref').style.display = pitch ? 'block' : 'none';
   $('#guestwait').style.display = isHost() ? 'none' : 'block';
-  $('#guestwait').textContent = pitch ? 'ホストの歌をよく聞いておぼえてください。ホストが録音したあと、みなさんの番です。' : 'ホストのスタートを待っています…';
+  $('#guestwait').textContent = pitch ? 'ホストの歌をよく聞いておぼえてください。ホストが録音したあと、みなさんの番です。' : room.mode === 'whose' ? 'ホストが「録音タイム」を始めるのを待っています。始まったら、ほかの人に聞こえない場所で録音してください。' : 'ホストのスタートを待っています…';
 }
 let busy = false;
 async function poll(){
   if (busy || !room) return; busy = true;
   try {
-    room = await api({ a:'get', code: room.code });
+    room = await api({ a:'get', code: room.code, pid });
+    if (room.mode === 'whose') { whoseTick(); err('', '#err2'); busy = false; return; }
     const pitch = room.mode === 'pitch';
     if (room.status === 'go' && room.round > myRound) {
       myRound = room.round; myTrack = null; myRes = null;
@@ -584,6 +645,154 @@ async function poll(){
   } catch(e) { err('通信エラー：' + e.message, '#err2'); }
   busy = false;
 }
+// ---------- 誰の声選手権 ----------
+// 声は 16kHz・μ-law（電話と同じ方式）で圧縮してサーバーへ送り、再生時に戻す
+const THEMES = ['おはようございます。今日もいい天気ですね', 'ただいま！おなかすいた〜', 'よっしゃー！ナイスショット！', 'すみません、注文いいですか？',
+  'わたしは だれでしょう？', 'がんばれ がんばれ もう少し！', 'いらっしゃいませ、こんにちは', 'ちょっと待って、それ本当？', 'お先に失礼します', 'もしもし、聞こえますか？'];
+const randTheme = () => THEMES[Math.floor(Math.random() * THEMES.length)];
+const SR = 16000, MAXREC = 6;
+const W = { round: -1, q: -1, qround: -1, pcm: null, sent: false, clip: null, clipQ: -1, myVote: null, fin: -1, recNode: null, timer: null };
+function muEnc(s){
+  let x = Math.max(-1, Math.min(1, s)) * 32767 | 0; const sign = x < 0 ? 0x80 : 0; if (sign) x = -x;
+  x = Math.min(x, 32635) + 0x84; let e = 7; for (let m = 0x4000; (x & m) === 0 && e > 0; e--, m >>= 1);
+  return ~(sign | (e << 4) | ((x >> (e + 3)) & 0x0f)) & 0xff;
+}
+function muDec(u){ u = ~u & 0xff; const e = (u >> 4) & 7; let x = ((((u & 0x0f) << 3) + 0x84) << e) - 0x84; return (u & 0x80 ? -x : x) / 32768; }
+// 録音した生データ → 16kHz に変換 → 前後の無音カット → 音量をそろえる（声の大きさで当てられないように）
+function prepPcm(chunks, sr){
+  const all = new Float32Array(chunks.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const r = sr / SR, n = Math.floor(all.length / r), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * r), b = Math.max(a + 1, Math.floor((i + 1) * r)); let s = 0; for (let j = a; j < b; j++) s += all[j]; out[i] = s / (b - a); }
+  const win = SR / 50; let st = 0, en = n;
+  const loud = k => { let m = 0; for (let j = k; j < Math.min(n, k + win); j++) m = Math.max(m, Math.abs(out[j])); return m > 0.03; };
+  while (st < n && !loud(st)) st += win; while (en > st && !loud(en - win)) en -= win;
+  const pcm = out.slice(Math.max(0, st - SR * 0.15), Math.min(n, en + SR * 0.15));
+  let pk = 0; for (const v of pcm) pk = Math.max(pk, Math.abs(v));
+  if (pk > 0) for (let i = 0; i < pcm.length; i++) pcm[i] = pcm[i] / pk * 0.9;
+  return pcm;
+}
+const pcmToB64 = pcm => { const u = new Uint8Array(pcm.length); for (let i = 0; i < pcm.length; i++) u[i] = muEnc(pcm[i]); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const b64ToPcm = b => { const s = atob(b), p = new Float32Array(s.length); for (let i = 0; i < s.length; i++) p[i] = muDec(s.charCodeAt(i)); return p; };
+let srcNode = null;
+function playPcm(pcm){
+  if (!pcm || !pcm.length) return;
+  const ctx = A.ctx || (A.ctx = new (window.AudioContext || window.webkitAudioContext)()); ctx.resume();
+  const r = ctx.sampleRate / SR, n = Math.floor(pcm.length * r), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) { const x = i / r, a = Math.floor(x), f = x - a; d[i] = pcm[a] * (1 - f) + (pcm[Math.min(a + 1, pcm.length - 1)] || 0) * f; }
+  if (srcNode) { try { srcNode.stop(); } catch(e) {} }
+  srcNode = ctx.createBufferSource(); srcNode.buffer = buf; srcNode.connect(ctx.destination); srcNode.start();
+}
+async function apiPost(body){
+  const r = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j;
+}
+const wview = v => { show('s-whose'); for (const k of ['rec', 'quiz', 'rev']) $('#w-' + k).style.display = k === v ? 'block' : 'none'; };
+const pname = id => room.players[id]?.name || room.rnames?.[id] || '（退出した人）';
+
+// 録音
+function recStart(){
+  const sp = A.ctx.createScriptProcessor(4096, 1, 1), z = A.ctx.createGain(), chunks = [], t0 = Date.now();
+  z.gain.value = 0; sp.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  A.src.connect(sp); sp.connect(z); z.connect(A.ctx.destination);
+  W.recNode = { sp, z, chunks };
+  $('#w-recbtn').textContent = '■ 止める'; $('#w-recbtn').classList.add('rec');
+  W.timer = setInterval(() => { const s = (Date.now() - t0) / 1000; $('#w-time').textContent = s.toFixed(1) + ' / ' + MAXREC + '秒'; if (s >= MAXREC) recStop(); }, 100);
+}
+function recStop(){
+  if (!W.recNode) return; clearInterval(W.timer);
+  const { sp, z, chunks } = W.recNode; W.recNode = null;
+  try { A.src.disconnect(sp); } catch(e) {} sp.disconnect(); z.disconnect();
+  const pcm = prepPcm(chunks, A.ctx.sampleRate);
+  $('#w-recbtn').textContent = '● 録り直す'; $('#w-recbtn').classList.remove('rec');
+  if (pcm.length < SR * 0.4) { W.pcm = null; $('#w-time').textContent = '声が入っていませんでした。もう一度どうぞ'; }
+  else { W.pcm = pcm; $('#w-time').textContent = '録音できました（' + (pcm.length / SR).toFixed(1) + '秒）'; }
+  $('#w-play').disabled = $('#w-send').disabled = !W.pcm;
+}
+$('#w-recbtn').onclick = async () => { try { await initMic(); W.recNode ? recStop() : recStart(); } catch(e) { err(e.message, '#err3'); } };
+$('#w-play').onclick = () => playPcm(W.pcm);
+$('#w-send').onclick = async () => {
+  if (!W.pcm) return; $('#w-send').disabled = true; $('#w-send').textContent = '送信中…';
+  try { const j = await apiPost({ a: 'upload', code: room.code, pid, data: pcmToB64(W.pcm) }); room = j.room; W.sent = true; err('', '#err3'); whoseTick(); }
+  catch(e) { err('送信できませんでした：' + e.message, '#err3'); $('#w-send').disabled = false; }
+  $('#w-send').textContent = 'これで送信';
+};
+function resetRec(){
+  W.pcm = null; W.sent = false; $('#w-time').textContent = '0.0 / ' + MAXREC + '秒';
+  $('#w-recbtn').textContent = '● 録音する'; $('#w-play').disabled = $('#w-send').disabled = true;
+}
+// クイズ
+async function loadClip(q){
+  W.clip = null; W.clipQ = q; $('#w-qplay').disabled = true; $('#w-qplay').textContent = '読み込み中…';
+  try {
+    const j = await api2({ a: 'clip', code: room.code, q });
+    if (W.clipQ !== q) return;
+    W.clip = b64ToPcm(j.clip); $('#w-qplay').disabled = false; $('#w-qplay').textContent = '▶ 声を聞く';
+  } catch(e) { $('#w-qplay').textContent = '読み込み失敗（もう一度）'; $('#w-qplay').disabled = false; W.clipQ = -1; }
+}
+async function api2(params){ const r = await fetch(GAS_URL + '?' + new URLSearchParams(params), { redirect: 'follow' }); const j = await r.json(); if (j.error) throw new Error(j.error); return j; }
+$('#w-qplay').onclick = () => W.clip ? playPcm(W.clip) : loadClip(room.q);
+$('#w-rplay').onclick = () => playPcm(W.clip);
+async function vote(target){
+  W.myVote = target; renderVotes();
+  try { room = await api({ a: 'vote', code: room.code, pid, target }); renderVotes(); } catch(e) { err(e.message, '#err3'); }
+}
+function renderVotes(){
+  const ids = Object.keys(room.players).filter(id => id !== pid);
+  $('#w-mine').style.display = room.mine ? 'block' : 'none';
+  $('#w-votes').style.display = room.mine ? 'none' : 'grid';
+  $('#w-ask').style.display = room.mine ? 'none' : 'block';
+  if (!room.mine) $('#w-votes').innerHTML = ids.map(id => `<button class="${W.myVote === id ? 'hot' : 'ghost'}" data-id="${esc(id)}">${esc(pname(id))}</button>`).join('');
+  const need = room.need || 0;
+  $('#w-vstat').textContent = `投票 ${(room.voted || []).length} / ${need}人` + (W.myVote ? '（あとから変えられます）' : '');
+}
+$('#w-votes').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) vote(b.dataset.id); };
+async function hostAct(a){ try { room = await api({ a, code: room.code, pid }); whoseTick(); } catch(e) { err(e.message, '#err3'); } }
+$('#w-quizstart').onclick = () => hostAct('quizstart');
+$('#w-reveal').onclick = () => hostAct('reveal');
+$('#w-next').onclick = () => hostAct('next');
+$('#w-rand').onclick = () => { $('#w-th').value = randTheme(); };
+
+function whoseTick(){
+  const s = room.status, host = isHost();
+  if (s === 'lobby') { if (!$('#s-lobby').classList.contains('on')) show('s-lobby'); renderLobby(); return; }
+  if (s === 'rec') {
+    if (W.round !== room.round) { W.round = room.round; resetRec(); }
+    wview('rec');
+    $('#w-theme').textContent = room.theme || 'すきな言葉';
+    const ids = Object.keys(room.players), done = ids.filter(id => room.recs && room.recs[id]);
+    $('#w-recarea').style.display = W.sent ? 'none' : 'block';
+    $('#w-recwait').innerHTML = (W.sent ? '<b>送信しました！</b> ほかの人を待っています。<br>' : '') + `録音済み ${done.length} / ${ids.length}人：` + ids.map(id => esc(pname(id)) + (room.recs && room.recs[id] ? ' ✓' : ' …')).join('、');
+    $('#w-quizstart').style.display = host ? 'block' : 'none';
+    $('#w-quizstart').disabled = done.length < 2;
+    $('#w-quizstart').textContent = done.length < ids.length ? `クイズを始める（${done.length}人分で）` : 'クイズを始める';
+    return;
+  }
+  if (s === 'quiz' || s === 'reveal') {
+    if (W.q !== room.q || W.qround !== room.round) { W.q = room.q; W.qround = room.round; W.myVote = null; loadClip(room.q); }
+    const no = `第${room.q + 1}問 / ${room.qn}`;
+    if (s === 'quiz') {
+      wview('quiz'); $('#w-qno').textContent = no; renderVotes();
+      $('#w-reveal').style.display = host ? 'block' : 'none';
+    } else {
+      wview('rev'); $('#w-rno').textContent = no;
+      $('#w-ans').textContent = pname(room.ans) + ' の声でした！';
+      const vs = room.votes || {};
+      $('#w-rlist').innerHTML = Object.keys(room.players).filter(id => id !== room.ans).map(id => {
+        const t = vs[id]; const ok = t === room.ans;
+        return `<li><span>${esc(pname(id))}${id === pid ? '（あなた）' : ''}</span><span style="color:${t ? (ok ? 'var(--ok)' : 'var(--ng)') : 'var(--mute)'}">${t ? (ok ? '○ ' : '× ') + esc(pname(t)) : '投票なし'}</span></li>`;
+      }).join('');
+      $('#w-next').style.display = host ? 'block' : 'none';
+      $('#w-next').textContent = room.q + 1 < room.qn ? '次の問題へ' : '最終結果を見る';
+    }
+    return;
+  }
+  if (s === 'final' && W.fin !== room.round) {
+    W.fin = room.round;
+    const list = Object.keys(room.players).map(id => ({ name: pname(id), val: (room.scores || {})[id] || 0, fooled: (room.fooled || {})[id] || 0 }));
+    renderResult({ mode: 'whose', qn: room.qn }, list, host);
+  }
+}
+
 async function hostStart(withRef){
   try {
     await initMic();
@@ -598,13 +807,13 @@ async function hostStart(withRef){
     room = await api(p); poll();
   } catch(e) { busy = false; err(e.message, '#err2'); }
 }
-$('#b-start').onclick = () => hostStart(false);
+$('#b-start').onclick = () => room.mode === 'whose' ? (async () => { try { await initMic(); room = await api({ a:'recstart', code: room.code, pid, theme: $('#w-th').value.trim() || randTheme() }); $('#w-th').value = ''; whoseTick(); } catch(e) { err(e.message, '#err2'); } })() : hostStart(false);
 $('#b-ref').onclick = () => hostStart(true);
 $('#b-leave').onclick = async () => {
   clearInterval(poller); try { await api({ a:'leave', code: room.code, pid }); } catch(e) {}
   room = null; show('s-home');
 };
-$('#b-again').onclick = () => local ? localRound(false) : hostStart(false);
+$('#b-again').onclick = () => local ? localRound(false) : room.mode === 'whose' ? hostAct('tolobby') : hostStart(false);
 $('#b-reref').onclick = () => local ? localRound(true) : hostStart(true);
 $('#b-home').onclick = () => {
   if (room) $('#b-leave').onclick(); else show('s-home');
